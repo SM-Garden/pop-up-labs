@@ -225,6 +225,13 @@
   .seg button { flex: 1; padding: 12px 4px; border-radius: 10px; border: 2px solid var(--line); font-size: 14px; font-weight: 700; }
   .seg button.on { border-color: var(--brand); color: var(--brand); }
   .sec { margin-top: 22px; font-size: 15px; font-weight: 800; color: var(--sub); }
+  /* 홈 화면에 설치 안내 */
+  .steps { list-style: none; counter-reset: st; margin: 6px 0 4px; }
+  .steps li { counter-increment: st; display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 19px; font-weight: 700; word-break: keep-all; }
+  .steps li::before { content: counter(st); flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-size: 18px; }
+  .steps li small { display: block; font-size: 15px; font-weight: 400; color: var(--sub); margin-top: 2px; }
+  .kbd { display: inline-block; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); font-weight: 800; white-space: nowrap; }
+  .installed { margin-top: 8px; padding: 14px; border-radius: 12px; background: var(--ok-bg); color: var(--ok); font-weight: 800; font-size: 16px; word-break: keep-all; }
 
   /* 사진으로 메뉴 불러오기 결과 */
   /* 메뉴판 불러오기 방법 고르기 */
@@ -360,6 +367,12 @@
     <button class="big-btn" id="newOrder">🔄 새 주문 시작 (모두 지우기)</button>
     <div class="two" style="margin-top:8px"><button class="big-btn ghost" id="openManual" style="margin-top:0">📖 사용 설명서</button><button class="big-btn ghost" id="openNews" style="margin-top:0">✨ 새로 생긴 기능</button></div>
 
+    <p class="sec">홈 화면에 앱 설치</p>
+    <div id="installBox">
+      <button class="big-btn" id="installApp" style="margin-top:8px">📲 홈 화면에 앱 설치하기</button>
+      <p class="hint" style="margin-top:6px">설치하면 다음부터 홈 화면의 ☕ 아이콘만 누르면 바로 열려요.</p>
+    </div>
+
     <p class="sec">이 앱을 다른 총무에게 소개하기</p>
     <button class="big-btn ghost" id="shareApp" style="margin-top:8px">👥 앱 공유하기</button>
     <p class="hint" style="margin-top:6px">주문받는 링크가 아니라 <b>이 앱 자체</b>를 보내요. 받은 사람도 자기 모임에서 총무로 쓸 수 있어요. AI 키는 함께 보내지 않아요.</p>
@@ -405,6 +418,15 @@
 </div>
 
 <!-- 이미지 보기: 새 기능 알림, 사용 설명서 -->
+<!-- 홈 화면에 설치 안내 -->
+<div class="modal" id="installModal">
+  <div class="sheet">
+    <h2 id="installTitle">📲 홈 화면에 앱 설치</h2>
+    <div id="installBody"></div>
+    <button class="big-btn ghost" id="installClose">닫기</button>
+  </div>
+</div>
+
 <div class="modal" id="imgModal">
   <div class="sheet img-sheet">
     <div class="img-scroll" id="imgScroll"><img id="imgView" alt=""></div>
@@ -675,13 +697,107 @@
     if ($('setModal').classList.contains('on')) saveSettings();
     // 기본 서버를 쓰면 주소만, 다른 서버를 쓰면 받은 사람에게도 그 서버가 자동 설정되게
     const url = !S.db || S.db === DEFAULT_DB ? baseUrl() : `${baseUrl()}?s=${encodeURIComponent(compactDb(S.db))}`;
-    const text = '☕ 단체 커피 주문 앱이에요. 단톡방 링크 하나로 각자 음료를 고르고, 모아서 한 번에 주문하고, 이름 보며 나눠줄 수 있어요. 로그인 없이 무료!\n열고 나서 메뉴(⋮)의 [앱 설치], 아이폰은 공유 버튼의 [홈 화면에 추가]를 눌러 두세요.';
+    const text = '☕ 단체 커피 주문 앱이에요. 단톡방 링크 하나로 각자 음료를 고르고, 모아서 한 번에 주문하고, 이름 보며 나눠줄 수 있어요. 로그인 없이 무료!\n열고 나서 ⚙ 설정의 [📲 홈 화면에 앱 설치하기]를 눌러 두세요.';
     if (navigator.share) {
       try { await navigator.share({ title: '단체 커피 주문', text, url }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
     copyText(text + '\n' + url, '앱 링크를 복사했어요. 카톡으로 보내 주세요');
   }
+  // ---------- 홈 화면에 설치 ----------
+  const UA = navigator.userAgent;
+  const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  const ANDROID = /Android/i.test(UA);
+  const KAKAO = /KAKAOTALK/i.test(UA);
+  // 카톡, 네이버, 인스타그램 같은 앱 안의 브라우저에서는 설치할 수 없어서 크롬이나 Safari로 넘겨야 해요.
+  const IN_APP = KAKAO || /NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|BAND\/|everytimeApp/i.test(UA);
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installEvt = null, installedShown = false;
+  // 다른 브라우저로 넘어갈 때 다른 서버를 쓰고 있으면 그 서버 주소도 함께 보내요
+  const installUrl = (again) => {
+    const u = new URL(baseUrl());
+    if (S.db && S.db !== DEFAULT_DB) u.searchParams.set('s', compactDb(S.db));
+    if (again) u.searchParams.set('i', '1');   // 넘어간 브라우저에서 설치 안내를 바로 띄움
+    return u.toString();
+  };
+  function renderInstall() {
+    if (GUEST || !standalone()) return;
+    $('installBox').innerHTML = '<div class="installed">✔ 홈 화면에 설치된 앱으로 쓰고 있어요</div>';
+  }
+  function markInstalled() {
+    installEvt = null;
+    if (installedShown) return;
+    installedShown = true;
+    $('installModal').classList.remove('on');
+    $('installBox').innerHTML = '<div class="installed">✔ 설치했어요! 이제 홈 화면의 ☕ 커피 주문 아이콘으로 여세요.</div>';
+    toast('홈 화면에 설치했어요');
+  }
+  async function installApp() {
+    if ($('setModal').classList.contains('on')) saveSettings();
+    if (installEvt) {   // 안드로이드 크롬, 삼성 인터넷, 컴퓨터 크롬/엣지: 버튼 한 번으로 설치
+      const e = installEvt; installEvt = null;
+      try { e.prompt(); if ((await e.userChoice).outcome === 'accepted') markInstalled(); return; }
+      catch (err) { /* 안내 화면으로 */ }
+    }
+    openInstallGuide(false);
+  }
+  const step = (main, sub) => `<li><div>${main}${sub ? `<small>${sub}</small>` : ''}</div></li>`;
+  const kbd = (s) => `<span class="kbd">${s}</span>`;
+  function openInstallGuide(arrived) {
+    let title = '📲 홈 화면에 앱 설치', html = '';
+    if (IN_APP && !arrived && (ANDROID || KAKAO)) {
+      // 곧바로 크롬(안드로이드) / Safari(아이폰 카톡)로 열어 줌
+      const url = installUrl(true), u = new URL(url);
+      location.href = ANDROID
+        ? `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`
+        : 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+      const br = ANDROID ? '크롬' : 'Safari';
+      title = `${br}에서 열어 설치해요`;
+      html = `<p class="hint">카톡 같은 앱 안에서는 설치가 안 돼서 ${ANDROID ? '크롬으로' : 'Safari로'} 열었어요. ${br}에서 설치 안내가 다시 나와요.</p>
+        <p class="sec">${ANDROID ? '크롬이' : 'Safari가'} 열리지 않으면</p><ol class="steps">
+        ${step(`오른쪽 ${ANDROID ? '위' : '아래'} ${kbd(ANDROID ? '⋮' : '···')} 메뉴를 누르세요`)}
+        ${step(`${kbd(ANDROID ? '다른 브라우저로 열기' : 'Safari로 열기')}를 누르세요`)}
+        ${step(`열린 화면에서 ${kbd('⚙ 설정')} → ${kbd('📲 홈 화면에 앱 설치하기')}`)}</ol>`;
+    } else if (IN_APP) {
+      title = (IOS ? 'Safari' : '크롬') + '에서 열어 주세요';
+      html = `<p class="hint">이 앱 안의 화면에서는 설치가 안 돼요.</p><ol class="steps">
+        ${step(`오른쪽 위나 아래의 ${kbd('···')} 또는 ${kbd('⋮')} 메뉴를 누르세요`)}
+        ${step(`${kbd(IOS ? 'Safari로 열기' : '다른 브라우저로 열기')}를 누르세요`, '메뉴에 없으면 아래 버튼으로 링크를 복사해 Safari나 크롬 주소창에 붙여넣으세요.')}
+        ${step(`열린 화면에서 ${kbd('⚙ 설정')} → ${kbd('📲 홈 화면에 앱 설치하기')}`)}</ol>
+        <button class="big-btn ghost" id="installCopy">🔗 링크 복사</button>`;
+    } else if (IOS) {
+      if (S.db && S.db !== DEFAULT_DB) { try { history.replaceState(null, '', installUrl(false)); } catch (e) {} }
+      html = `<ol class="steps">
+        ${step(`화면 아래나 주소창 옆의 공유 버튼 ${kbd('□↑')}을 누르세요`, `안 보이면 ${kbd('···')} 버튼을 먼저 누르세요.`)}
+        ${step(`목록을 위로 올려 ${kbd('홈 화면에 추가')}를 누르세요`, `안 보이면 ${kbd('더 보기')} 안에 있어요.`)}
+        ${step(`오른쪽 위 ${kbd('추가')}를 누르면 끝!`, '홈 화면에 ☕ 커피 주문 아이콘이 생겨요.')}</ol>
+        <p class="hint" style="margin-top:10px">아이폰은 설치한 앱의 저장공간이 Safari와 따로예요. 저장해 둔 카페 메뉴는 설치한 앱에서 한 번 더 불러와 주세요.</p>`;
+    } else if (ANDROID) {
+      html = `<ol class="steps">
+        ${step(`브라우저 메뉴 ${kbd('⋮')} 또는 ${kbd('≡')}를 누르세요`, '크롬은 오른쪽 위, 삼성 인터넷은 오른쪽 아래에 있어요.')}
+        ${step(`${kbd('홈 화면에 추가')} 또는 ${kbd('앱 설치')}를 누르세요`, `삼성 인터넷은 ${kbd('현재 페이지 추가')} → ${kbd('홈 화면')}이에요.`)}
+        ${step(`${kbd('설치')} 또는 ${kbd('추가')}를 누르면 끝!`, '홈 화면에 ☕ 커피 주문 아이콘이 생겨요.')}</ol>`;
+    } else {
+      html = `<ol class="steps">
+        ${step(`주소창 오른쪽의 설치 아이콘 ${kbd('⊕')}을 누르세요`, `안 보이면 브라우저 메뉴에서 ${kbd('앱 설치')} 또는 ${kbd('홈 화면에 추가')}를 찾아 주세요.`)}
+        ${step(`${kbd('설치')}를 누르면 끝!`)}</ol>`;
+    }
+    $('installTitle').textContent = title;
+    $('installBody').innerHTML = html;
+    $('setModal').classList.remove('on');
+    $('installModal').classList.add('on');
+  }
+  // 앱 안 브라우저에서 넘어온 직후: 버튼 한 번으로 설치할 수 있으면 그 버튼을, 아니면 안내를 보여 줌
+  function arrivedForInstall() {
+    if (standalone()) return;
+    document.querySelectorAll('.modal.on').forEach((m) => m.classList.remove('on'));
+    if (installEvt) {
+      $('installTitle').textContent = '📲 홈 화면에 앱 설치';
+      $('installBody').innerHTML = '<p class="hint">아래 버튼을 누르면 홈 화면에 ☕ 아이콘이 생겨요.</p><button class="big-btn" id="installNow">📲 지금 설치하기</button>';
+      $('installModal').classList.add('on');
+    } else openInstallGuide(true);
+  }
+
   async function share() {
     if (S.shortLink) await makeShort();
     const url = currentLink();
@@ -1900,6 +2016,9 @@
       case 'startRoom': startRoom(); break;
       case 'shareBtn': share(); break;
       case 'shareApp': shareApp(); break;
+      case 'installApp': case 'installNow': installApp(); break;
+      case 'installClose': $('installModal').classList.remove('on'); break;
+      case 'installCopy': copyText(installUrl(true), '링크를 복사했어요. Safari나 크롬 주소창에 붙여넣으세요'); break;
       case 'qrBtn': showQr(); break;
       case 'stopRoom':
         if (confirm('링크 주문을 마감할까요?\n지금까지 들어온 주문은 그대로 남아요.')) {
@@ -1988,7 +2107,13 @@
   if (!GUEST && params.has('s')) {
     const d = expandDb(params.get('s'));
     if (d && d !== S.db) { S.db = d; S.room = ''; saveLocal(); setTimeout(() => toast('단톡방 링크 서버가 설정됐어요'), 300); }
-    try { history.replaceState(null, '', baseUrl()); } catch (e) {}
+  }
+  if (!GUEST && (params.has('s') || params.has('i'))) { try { history.replaceState(null, '', baseUrl()); } catch (e) {} }
+  if (!GUEST) {
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+    window.addEventListener('appinstalled', markInstalled);
+    renderInstall();
+    if (params.has('i')) setTimeout(arrivedForInstall, 1500);   // 설치 이벤트가 올 시간을 잠깐 기다림
   }
   if (GUEST) {
     document.body.classList.add('guest');
@@ -1998,7 +2123,7 @@
   if (isShared()) listen();
   if (GUEST) statOnce('guestOpens', params.get('r')); else statOnce('hostDevices');
   resumeAiPaste();
-  setTimeout(maybeShowNews, 600);
+  if (!params.has('i')) setTimeout(maybeShowNews, 600);   // 설치하러 넘어온 때는 설치 안내가 먼저
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeAiPaste(); });
 
   // 홈 화면 앱으로 빨리 열리게 (지원하는 브라우저에서만)
