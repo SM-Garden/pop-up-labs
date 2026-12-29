@@ -225,6 +225,9 @@
   .seg button { flex: 1; padding: 12px 4px; border-radius: 10px; border: 2px solid var(--line); font-size: 14px; font-weight: 700; }
   .seg button.on { border-color: var(--brand); color: var(--brand); }
   .sec { margin-top: 22px; font-size: 15px; font-weight: 800; color: var(--sub); }
+  /* 모임 이름 바꿀 때 지난 기록 정리 */
+  .reset-left { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 17px; line-height: 1.6; }
+  #titleResetModal .big-btn small { display: block; font-size: 14px; font-weight: 400; opacity: .85; margin-top: 2px; }
   /* 홈 화면에 설치 안내 */
   .steps { list-style: none; counter-reset: st; margin: 6px 0 4px; }
   .steps li { counter-increment: st; display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 19px; font-weight: 700; word-break: keep-all; }
@@ -418,6 +421,14 @@
 </div>
 
 <!-- 이미지 보기: 새 기능 알림, 사용 설명서 -->
+<!-- 모임 이름을 바꿀 때 지난 기록 정리 -->
+<div class="modal" id="titleResetModal">
+  <div class="sheet">
+    <h2 id="titleResetTitle">새 모임으로 시작할까요?</h2>
+    <div id="titleResetBody"></div>
+  </div>
+</div>
+
 <!-- 홈 화면에 설치 안내 -->
 <div class="modal" id="installModal">
   <div class="sheet">
@@ -1225,9 +1236,36 @@
     if (!save) return;
     const title = $('titleEditInput').value.trim();
     if (title === S.title) return;
+    // 다른 모임 이름으로 바꾸는데 지난 주문이 남아 있으면, 지우고 새로 시작할지 먼저 물어봐요
+    if (S.title && title && (S.orders.length || S.room)) return askTitleReset(title);
+    applyTitle(title);
+  }
+  function applyTitle(title) {
     S.title = title; saveLocal(); render();
     if (isShared()) api('PUT', '/title', title).catch(() => toast('모임 이름을 서버에 올리지 못했어요'));
     toast(title ? `모임 이름: ${title}` : '모임 이름을 지웠어요');
+  }
+  let pendingTitle = '';
+  function askTitleReset(title) {
+    pendingTitle = title;
+    const n = S.orders.length;
+    $('titleResetBody').innerHTML = `<p class="hint"><b>${esc(S.title)}</b> → <b>${esc(title)}</b><br>지난 모임의 기록이 남아 있어요.</p>
+      <div class="reset-left">${n ? `☕ 모은 주문 <b>${n}잔</b>` : ''}${n && S.room ? '<br>' : ''}${S.room ? '🔗 열려 있는 단톡방 주문 링크' : ''}</div>
+      <button class="big-btn" id="titleResetYes">🔄 지우고 새 모임으로 시작<small>${S.room ? '지난 주문을 지우고, 보냈던 링크도 닫아요' : '지난 주문을 모두 지워요'}</small></button>
+      <button class="big-btn ghost" id="titleResetNo">✏️ 이름만 바꾸기<small>지난 주문은 그대로 둬요</small></button>
+      <button class="big-btn ghost" id="titleResetCancel">취소</button>`;
+    $('snack').classList.remove('on');   // 알림이 버튼을 가리지 않게
+    $('titleResetModal').classList.add('on');
+  }
+  function titleReset(clear) {
+    $('titleResetModal').classList.remove('on');
+    if (clear) {
+      if (isShared()) api('DELETE', '').catch(() => {});   // 서버에서 지난 방 지우기 (보냈던 링크는 더 열리지 않음)
+      S.orders = []; S.room = ''; stopListen();
+      const nav = document.querySelector('nav button[data-p="collect"]'); if (nav) nav.click();
+    }
+    applyTitle(pendingTitle);
+    if (clear) toast(`'${pendingTitle}' 새 모임으로 시작해요`);
   }
   function saveSettings() {
     setAiKey($('aiKeyInput').value.trim());
@@ -2028,6 +2066,9 @@
         break;
       case 'openSettings': openSettings(); break;
       case 'titleBtn': editTitle(); break;
+      case 'titleResetYes': titleReset(true); break;
+      case 'titleResetNo': titleReset(false); break;
+      case 'titleResetCancel': $('titleResetModal').classList.remove('on'); break;
       case 'titleSave': closeTitle(true); break;
       case 'editMenu': openSettings(); setTimeout(() => $('menuSec').scrollIntoView({ block: 'start' }), 60); break;
       case 'setClose': saveSettings(); $('setModal').classList.remove('on'); break;
