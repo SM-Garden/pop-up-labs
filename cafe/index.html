@@ -137,6 +137,24 @@
   .row:first-child { border-top: 0; }
   .row .lbl { flex: 1; font-weight: 700; font-size: 19px; word-break: keep-all; }
   .row .lbl small { display: block; font-weight: 400; font-size: 14px; color: var(--sub); }
+  /* ② 주문하기: 요약 카드 + 읽기 전용 목록 */
+  .sum-card { text-align: center; padding: 18px 14px 14px; }
+  .sum-card .sum-n { font-size: 32px; font-weight: 900; line-height: 1.2; }
+  .sum-card .sum-price { font-size: 17px; font-weight: 700; color: var(--sub); margin-top: 2px; font-variant-numeric: tabular-nums; word-break: keep-all; }
+  .sum-card .big-btn { font-size: 21px; padding: 20px; margin-top: 14px; }
+  .sum-card .hint { margin: 8px 0 0; font-size: 14px; }
+  .list-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 18px 4px 8px; font-size: 15px; font-weight: 800; color: var(--sub); }
+  .list-h small { font-weight: 400; font-size: 14px; }
+  .orow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 14px; border-top: 1px solid var(--line); }
+  .orow:first-child { border-top: 0; }
+  .orow:active { background: var(--bg); }
+  .orow .lbl { flex: 1; min-width: 0; font-weight: 700; font-size: 19px; word-break: keep-all; }
+  .orow .lbl small { display: block; font-weight: 400; font-size: 14px; color: var(--sub); }
+  .orow .n { font-size: 22px; font-weight: 800; color: var(--brand); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .orow .chev { color: var(--sub); font-size: 24px; line-height: 1; }
+  .order-bar { position: sticky; bottom: var(--nav-h, calc(76px + env(safe-area-inset-bottom))); z-index: 5; display: flex; gap: 8px; margin-top: 4px; padding: 14px 0 10px; background: linear-gradient(to bottom, transparent, var(--bg) 14px); }
+  .order-bar .big-btn { margin-top: 0; flex: 1; font-size: 18px; padding: 16px 8px; white-space: nowrap; }
+  .order-bar #orderDone { flex: 1.3; }
   .pm { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); font-size: 24px; line-height: 1; background: var(--bg); }
   .cnt { min-width: 44px; text-align: center; font-size: 24px; font-weight: 800; color: var(--brand); }
   .tag { display: inline-block; font-size: 13px; padding: 1px 7px; border-radius: 6px; margin-right: 4px; vertical-align: 2px; font-weight: 700; }
@@ -307,10 +325,12 @@
   </section>
 
   <section class="page host-only" id="p-order">
-    <p class="hint">카운터에서 <b>[점원에게 보여주기]</b>를 누르고 화면을 그대로 보여 주세요.</p>
+    <div id="orderSum"></div>
     <div id="orderList"></div>
-    <button class="big-btn" id="showOrder">📣 점원에게 보여주기</button>
-    <button class="big-btn ghost" id="copyOrder">📋 주문 내용 복사 (카톡 공유)</button>
+    <div class="order-bar" id="orderBar">
+      <button class="big-btn ghost" id="copyOrder">📋 카톡 복사</button>
+      <button class="big-btn" id="orderDone">✔ 주문 완료 →</button>
+    </div>
   </section>
 
   <section class="page host-only" id="p-give">
@@ -893,15 +913,21 @@
     $('grid').innerHTML = gridHtml(true);
 
     const gs = groups();
+    // ② 주문하기: 맨 위 요약과 [점원에게 보여주기], 아래는 읽기 전용 목록 (줄을 누르면 수량 창)
+    $('orderSum').innerHTML = gs.length
+      ? `<div class="card sum-card"><div class="sum-n">총 ${S.orders.length}잔</div>${priceLine() ? `<div class="sum-price">${priceLine()}</div>` : ''}
+          <button class="big-btn" id="showOrder">📣 점원에게 보여주기</button>
+          <p class="hint">카운터에서 누르면 점원이 보기 쉬운 큰 글씨로 바뀌어요.</p></div>`
+      : '';
     $('orderList').innerHTML = gs.length
-      ? `<div class="list">${gs.map((g) => {
+      ? `<div class="list-h"><span>주문 목록 · ${gs.length}가지</span><small>고칠 음료를 누르세요</small></div>
+         <div class="list">${gs.map((g) => {
           const notes = g.items.filter((o) => o.note).map((o) => o.note);
           const noteTxt = notes.length ? `<small>요청: ${esc(summarizeNotes(notes))}</small>` : '';
-          return `<div class="row"><div class="lbl">${tagHtml(g.temp)}${esc(menuById(g.menuId).name)}${optTag(g.opt)}${noteTxt}</div>
-            <button class="pm" data-minus="${g.key}">−</button><span class="cnt">${g.items.length}</span><button class="pm" data-plus="${g.key}">+</button></div>`;
+          return `<button class="orow" data-qty="${g.menuId}|${g.temp}" aria-label="${esc(drinkName(g.menuId, g.temp, g.opt))} ${g.items.length}잔 고치기"><span class="lbl">${tagHtml(g.temp)}${esc(menuById(g.menuId).name)}${optTag(g.opt)}${noteTxt}</span><span class="n">${g.items.length}잔</span><span class="chev" aria-hidden="true">›</span></button>`;
         }).join('')}</div>`
-      : `<div class="empty">아직 모은 음료가 없어요.<br>① 모으기에서 눌러 주세요.</div>`;
-    if (gs.length && priceLine()) $('orderList').innerHTML += `<p class="hint" style="margin:10px 4px 0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums">${priceLine()}</p>`;
+      : `<div class="empty">아직 모은 음료가 없어요.<button class="big-btn" data-go="collect" style="max-width:280px;margin:18px auto 0">✋ ① 모으기로 가기</button></div>`;
+    $('orderBar').style.display = gs.length ? '' : 'none';
 
     const total = S.orders.length, got = S.orders.filter((o) => o.got).length;
     $('giveHead').innerHTML = total
@@ -1211,6 +1237,7 @@
 
   // 길게 누르면 여는 수량 고치기 창
   let qtyKey = null;
+  const goPage = (p) => { const b = document.querySelector(`nav button[data-p="${p}"]`); if (b) b.click(); };
   function openQty(key) { qtyKey = key; $('snack').classList.remove('on'); renderQty(); $('qtyModal').classList.add('on'); }
   function renderQty() {
     if (!qtyKey) return;
@@ -2013,6 +2040,8 @@
       return pushMenu();
     }
     if (d.minus) return removeLastOf(d.minus);
+    if (d.qty) return openQty(d.qty);
+    if (d.go) return goPage(d.go);
     if (d.got) { const o = S.orders.find((x) => x.id === d.got); if (o) patchOrder(o.id, { got: !o.got }); return; }
     if (d.call) return callOut(d.call);
     if (d.allgot) { S.orders.filter((o) => keyOf(o) === d.allgot && !o.got).forEach((o) => patchOrder(o.id, { got: true })); $('show').classList.remove('on'); return; }
@@ -2051,6 +2080,7 @@
       case 'showClose': $('show').classList.remove('on'); if (wake) { wake.release(); wake = null; } break;
       case 'shareSheet': shareOrderSheet(); break;
       case 'copyOrder': if (S.orders.length) copyText(orderText(), '주문 내용을 복사했어요'); break;
+      case 'orderDone': goPage('give'); toast('음료가 나오면 [부르기]를 눌러 주세요'); break;
       case 'startRoom': startRoom(); break;
       case 'shareBtn': share(); break;
       case 'shareApp': shareApp(); break;
@@ -2162,6 +2192,9 @@
   }
   render();
   if (isShared()) listen();
+  // ② 주문하기 아래 버튼 줄이 탭 바 바로 위에 붙도록 탭 바 높이를 재어 둬요
+  const navH = () => { const n = document.querySelector('nav'); if (n && n.offsetHeight) document.documentElement.style.setProperty('--nav-h', n.offsetHeight + 'px'); };
+  navH(); window.addEventListener('resize', navH);
   if (GUEST) statOnce('guestOpens', params.get('r')); else statOnce('hostDevices');
   resumeAiPaste();
   if (!params.has('i')) setTimeout(maybeShowNews, 600);   // 설치하러 넘어온 때는 설치 안내가 먼저
