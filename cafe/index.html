@@ -72,6 +72,7 @@
   .menu-bar { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 10px 14px; margin-bottom: 12px; }
   .menu-bar .info { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; word-break: keep-all; }
   .menu-bar .info small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+  .menu-bar .info .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .menu-bar button { padding: 10px 12px; border-radius: 12px; font-size: 15px; font-weight: 800; white-space: nowrap; border: 1px solid var(--line); background: var(--bg); }
   .menu-bar button.main { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
   .menu-bar.fresh { border: 2px solid var(--brand); }
@@ -969,7 +970,7 @@
            <button class="main" id="cafeOpen">불러오기</button><button id="scanMenu" aria-label="메뉴판 찍기">📷</button>`
         : `<div class="info">📷 이 카페 메뉴로 바꿀까요?<small>지금은 기본 메뉴예요</small></div>
            <button class="main" id="scanMenu">메뉴판 찍기</button>`)
-      : `<div class="info">📋 ${cur ? esc(cur.name) : '메뉴'} · ${S.menu.length}개<small>${cur ? '저장된 카페 메뉴예요 · 고치면 자동 저장' : '아직 저장하지 않은 메뉴예요'}</small></div>
+      : `<div class="info"><span class="nm">📋 ${cur ? esc(cur.name) : '지금 메뉴'}</span><small>메뉴 ${S.menu.length}개 · ${cur ? '고치면 자동 저장' : '아직 저장 전'}</small></div>
          <button id="cafeOpen">${cur || cafes.length ? '불러오기' : '저장'}</button><button id="scanMenu" aria-label="메뉴판 다시 찍기">📷</button><button id="editMenu" aria-label="메뉴 고치기">✏️</button>`;
     $('grid').innerHTML = gridHtml(true);
 
@@ -1184,11 +1185,11 @@
   }
 
   // 새 기능 알림(앱을 열면 한 번) · 사용 설명서 (설정에서)
-  const NEWS_VER = '2026-11-sheet-options', NEWS_KEY = 'groupCafeOrder.news';
+  const NEWS_VER = '2027-01-easier-screens', NEWS_KEY = 'groupCafeOrder.news';
   function showImage(kind) {
     const news = kind === 'news';
-    $('imgView').src = news ? 'whatsnew.jpg?v=' + NEWS_VER : 'manual.jpg';
-    $('imgView').alt = news ? '새로 생긴 기능: 주문서 사진으로 공유, 맛 고르기, 길게 눌러 고치기, AI 앱으로 메뉴판 읽기, 자주 가는 카페 메뉴 저장' : '사용 설명서: 준비하기, 링크 보내기, 각자 고르기, 주문하기, 나눠주기';
+    $('imgView').src = (news ? 'whatsnew.jpg' : 'manual.jpg') + '?v=' + NEWS_VER;
+    $('imgView').alt = news ? '새로 생긴 기능: 한눈에 보는 주문하기, 남은 음료만 보이는 나눠주기, 짧아진 설정, 음료가 바로 보이는 모으기, 홈 화면에 앱 설치, 새 모임으로 시작' : '사용 설명서: 준비하기, 링크 보내기, 각자 고르기, 주문하기, 나눠주기';
     $('imgFoot').innerHTML = news
       ? '<button class="big-btn ghost" id="openManual">📖 사용 설명서</button><button class="big-btn" id="imgClose">확인</button>'
       : '<button class="big-btn" id="imgClose">닫기</button>';
