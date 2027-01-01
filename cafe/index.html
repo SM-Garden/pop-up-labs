@@ -75,6 +75,14 @@
   .menu-bar button { padding: 10px 12px; border-radius: 12px; font-size: 15px; font-weight: 800; white-space: nowrap; border: 1px solid var(--line); background: var(--bg); }
   .menu-bar button.main { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
   .menu-bar.fresh { border: 2px solid var(--brand); }
+  .menu-bar .live { color: var(--ok); }
+  .menu-bar.live-bar { border: 2px solid var(--ok); flex-wrap: wrap; }
+  .live-bar .info { flex-basis: 100%; margin-bottom: 2px; }
+  .live-bar .info small { display: inline; margin-left: 4px; }
+  .live-bar #shareBtn { flex: 1; }
+  .share-more { margin-top: -4px; }
+  .share-more .toggle { margin-top: 0; }
+  .tap-hint { font-size: 14px; margin: 2px 4px 10px; }
   header .total { font-size: 16px; color: var(--sub); white-space: nowrap; }
   header .total b { color: var(--brand); font-size: 22px; }
   .icon-only { width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; }
@@ -129,7 +137,7 @@
   .tap.one { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
   .tap > span:first-child { font-size: 15px; line-height: 1.2; white-space: nowrap; text-align: center; }
   .tap .n { font-size: 26px; line-height: 1; }
-  .tap .n.zero { opacity: .3; }
+  .tap.has { box-shadow: inset 0 0 0 2px currentColor; }
 
   /* 주문 목록 */
   .list { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -319,8 +327,8 @@
   <!-- ===== 총무 화면 ===== -->
   <section class="page on host-only" id="p-collect">
     <div class="menu-bar" id="menuBar"></div>
-    <div class="card share" id="shareCard"></div>
-    <p class="hint">폰이 없거나 어려운 분은 여기서 대신 눌러 주세요. 한 번 누를 때마다 한 잔이 추가돼요. 잘못 눌렀으면 <b>길게 눌러</b> 수량을 고치세요.</p>
+    <div id="shareCard"></div>
+    <p class="hint tap-hint">대신 눌러 주기 · <b>길게 누르면</b> 수량 고치기</p>
     <div class="grid" id="grid"></div>
   </section>
 
@@ -875,12 +883,13 @@
         const n = count[m.id + '|' + t] || 0;
         const cls = t === 'ICE' ? 'ice' : t === 'HOT' ? 'hot' : 'one';
         const lbl = t === 'ICE' ? '🧊<br>아이스' : t === 'HOT' ? '☕<br>따뜻' : withCount ? '+1' : '✔<br>선택';
-        return `<button class="tap ${cls}" data-add="${m.id}|${t}"><span>${lbl}</span>${withCount ? `<span class="n ${n ? '' : 'zero'}">${n}</span>` : ''}</button>`;
+        return `<button class="tap ${cls}${withCount && n ? ' has' : ''}" data-add="${m.id}|${t}"><span>${lbl}</span>${withCount && n ? `<span class="n">${n}</span>` : ''}</button>`;
       }).join('');
       return `<div class="drink"><div class="nm">${esc(m.name)}${m.opts && m.opts.length ? `<small class="opts">${esc(m.opts.join(' · '))}</small>` : ''}</div><div class="btns">${btns}</div></div>`;
     }).join('');
   }
 
+  let shareMore = false;   // 단톡방 링크 [⋯] 펼침
   function render() {
     if (GUEST) $('title').textContent = '☕ ' + (S.title || '단체 주문');
     else $('title').innerHTML = `<button class="title-btn" id="titleBtn" aria-label="모임 이름 고치기"><span class="tt">☕ ${S.title ? esc(S.title) : '<span class="ph">모임 이름 적기</span>'}</span><span class="pen">✏️</span></button>`;
@@ -889,16 +898,16 @@
     $('total').textContent = S.orders.length;
 
     const guestCount = new Set(S.orders.filter((o) => o.by === 'guest').map((o) => o.name)).size;
+    // 단톡방 링크: 한 줄로 줄이고, 짧은 링크·마감은 [⋯] 안에
     $('shareCard').innerHTML = isShared()
-      ? `<h2>📲 단톡방 링크로 받는 중</h2>
-         <div class="live">● 실시간 · 링크로 ${guestCount}명 주문</div>
-         <label class="toggle"><input type="checkbox" id="shortToggle" ${S.shortLink ? 'checked' : ''}><span>짧은 링크로 만들기<small>is.gd 단축 주소 서비스를 써요</small></span></label>
-         <div class="link-box" id="linkBox">${esc(currentLink())}</div>
-         <div class="two"><button class="big-btn" id="shareBtn">링크 다시 보내기</button><button class="big-btn ghost" id="qrBtn">QR 보여주기</button></div>
-         <button class="big-btn ghost" id="stopRoom" style="padding:10px;font-size:15px">링크 주문 마감하기</button>`
-      : `<h2>📲 각자 폰으로 고르게 하기</h2>
-         <p class="hint" style="margin:0">단톡방에 링크를 보내면 각자 음료를 누르고 이름을 남겨요. 로그인은 필요 없어요.</p>
-         <button class="big-btn" id="startRoom">단톡방에 링크 보내기</button>`;
+      ? `<div class="menu-bar live-bar"><div class="info"><span class="live">● 단톡방 링크로 받는 중</span><small>링크로 ${guestCount}명 주문</small></div>
+           <button class="main" id="shareBtn">📤 링크 다시 보내기</button><button id="qrBtn" aria-label="QR 보여주기">QR</button><button id="shareMore" aria-label="링크 설정 더보기" aria-expanded="${shareMore}">${shareMore ? '닫기' : '⋯'}</button></div>
+         ${shareMore ? `<div class="card share-more">
+           <label class="toggle"><input type="checkbox" id="shortToggle" ${S.shortLink ? 'checked' : ''}><span>짧은 링크로 만들기<small>is.gd 단축 주소 서비스를 써요</small></span></label>
+           <div class="link-box" id="linkBox">${esc(currentLink())}</div>
+           <button class="big-btn ghost" id="stopRoom" style="padding:10px;font-size:15px">링크 주문 마감하기</button></div>` : ''}`
+      : `<div class="menu-bar"><div class="info">📲 각자 폰으로 고르기<small>단톡방에 링크를 보내면 각자 음료와 이름을 남겨요</small></div>
+           <button class="main" id="startRoom">링크 보내기</button></div>`;
 
     const cafes = loadCafes(), cur = curCafe(), fresh = isDefaultMenu() && !cur;
     $('menuBar').classList.toggle('fresh', fresh);
@@ -906,7 +915,7 @@
       ? (cafes.length
         ? `<div class="info">☕ 어느 카페에 가세요?<small>저장한 카페 ${cafes.length}곳 · 처음 가는 곳은 메뉴판을 찍어 주세요</small></div>
            <button class="main" id="cafeOpen">불러오기</button><button id="scanMenu" aria-label="메뉴판 찍기">📷</button>`
-        : `<div class="info">📷 이 카페 메뉴로 바꿔 볼까요?<small>메뉴판을 찍으면 메뉴가 자동으로 들어가요 (지금은 기본 메뉴)</small></div>
+        : `<div class="info">📷 이 카페 메뉴로 바꿀까요?<small>지금은 기본 메뉴예요</small></div>
            <button class="main" id="scanMenu">메뉴판 찍기</button>`)
       : `<div class="info">📋 ${cur ? esc(cur.name) : '메뉴'} · ${S.menu.length}개<small>${cur ? '저장된 카페 메뉴예요 · 고치면 자동 저장' : '아직 저장하지 않은 메뉴예요'}</small></div>
          <button id="cafeOpen">${cur || cafes.length ? '불러오기' : '저장'}</button><button id="scanMenu" aria-label="메뉴판 다시 찍기">📷</button><button id="editMenu" aria-label="메뉴 고치기">✏️</button>`;
@@ -2088,10 +2097,11 @@
       case 'installClose': $('installModal').classList.remove('on'); break;
       case 'installCopy': copyText(installUrl(true), '링크를 복사했어요. Safari나 크롬 주소창에 붙여넣으세요'); break;
       case 'qrBtn': showQr(); break;
+      case 'shareMore': shareMore = !shareMore; render(); break;
       case 'stopRoom':
         if (confirm('링크 주문을 마감할까요?\n지금까지 들어온 주문은 그대로 남아요.')) {
           api('DELETE', '').catch(() => {});   // 서버에서 방 지우기 (링크가 더는 열리지 않음)
-          S.room = ''; stopListen(); saveLocal(); render();
+          S.room = ''; shareMore = false; stopListen(); saveLocal(); render();
         }
         break;
       case 'openSettings': openSettings(); break;
