@@ -1453,7 +1453,9 @@
       const raw = glueSyllables((it.name || '').replace(/\s+/g, ' ').trim());
       const name = opt.noFix ? raw : fixMenuWords(raw);
       const k = name.replace(/\s/g, '');
-      if (k.length < 2 || k.length > 16 || seen.has(k) || (!opt.noFix && SKIP_WORDS.test(k))) continue;
+      // '에이드'처럼 분류 이름과 같아도 맛 목록(opts)이 있으면 진짜 메뉴라서 남겨요
+      const hasOpts = !!(it.opts && it.opts.length);
+      if (k.length < 2 || k.length > 16 || seen.has(k) || (!opt.noFix && !hasOpts && SKIP_WORDS.test(k))) continue;
       seen.add(k);
       out.push(Object.assign({ name, t: it.t || guessTemp(name), price: it.price || 0, checked: it.checked !== false }, it.opts && it.opts.length ? { opts: it.opts } : {}));
     }
