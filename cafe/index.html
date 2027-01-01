@@ -185,8 +185,22 @@
   .progress i { display: block; height: 100%; background: var(--ok); transition: width .2s; }
   .group { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
   .group h3 { font-size: 18px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .group h3 .call { font-size: 14px; padding: 6px 10px; border-radius: 8px; background: var(--brand); color: var(--brand-ink); white-space: nowrap; }
-  .group.done { opacity: .5; }
+  .group h3 .call { font-size: 16px; padding: 10px 14px; min-height: 44px; border-radius: 10px; background: var(--brand); color: var(--brand-ink); white-space: nowrap; flex: none; }
+  .group h3 .of { font-size: 14px; font-weight: 400; color: var(--sub); }
+  .give-sum { text-align: center; padding: 16px 14px 12px; }
+  .give-sum .give-left { font-size: 22px; font-weight: 800; }
+  .give-sum .give-left b { font-size: 30px; color: var(--brand); }
+  .give-sum small { color: var(--sub); font-size: 15px; }
+  .give-sum .progress { margin: 10px 0 8px; }
+  .give-sum .hint { margin: 0; font-size: 14px; }
+  .give-sum.all { border: 2px solid var(--ok); }
+  .give-sum.all .big-btn { margin-top: 10px; }
+  .done-fold .group { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0; margin: 0; background: transparent; }
+  .done-fold .group h3 { font-size: 16px; color: var(--sub); }
+  .done-fold .cup { min-height: 40px; font-size: 15px; }
+  nav button { position: relative; }
+  nav .badge { position: absolute; top: 4px; left: calc(50% + 12px); min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--brand); color: var(--brand-ink); font-size: 13px; font-weight: 800; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  nav .badge.ok { background: var(--ok); color: var(--card); }
   .cups { display: flex; flex-wrap: wrap; gap: 8px; }
   .cup {
     min-height: 48px; min-width: 64px; padding: 8px 14px; border-radius: 12px; border: 2px solid var(--line);
@@ -263,9 +277,9 @@
   .fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; background: var(--card); }
   .fold > summary { list-style: none; cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
   .fold > summary::-webkit-details-marker { display: none; }
-  .fold > summary::after { content: '▾'; margin-left: auto; color: var(--sub); }
-  .fold[open] > summary::after { content: '▴'; }
-  .fold > summary small { flex-basis: 100%; font-size: 14px; font-weight: 400; color: var(--sub); }
+  .fold > summary::after { content: '›'; margin-left: auto; color: var(--sub); order: 1; font-size: 26px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
+  .fold[open] > summary::after { transform: rotate(-90deg); }
+  .fold > summary small { flex-basis: 100%; order: 2; font-size: 14px; font-weight: 400; color: var(--sub); }
   .fold[open] { padding-bottom: 14px; }
   /* 모임 이름 바꿀 때 지난 기록 정리 */
   .reset-left { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 17px; line-height: 1.6; }
@@ -315,8 +329,11 @@
   .bar i { display: block; height: 100%; width: 0; background: var(--brand); transition: width .3s; }
 
   /* 참여자 화면 */
-  .done-box { text-align: center; padding: 18px 10px 10px; }
-  .done-box .big { font-size: 56px; }
+  .done-box { text-align: center; padding: 8px 10px 10px; }
+  .done-box .big { font-size: 44px; line-height: 1.1; }
+  .done-card { border: 2px solid var(--ok); padding-bottom: 4px; }
+  .done-card .mine { margin-bottom: 0; }
+  .more-h { font-size: 16px; color: var(--ink); margin: 18px 4px 10px; }
   .done-box h2 { font-size: 24px; margin: 8px 0 4px; word-break: keep-all; }
   .mine { text-align: left; margin-bottom: 20px; }
   .mine .row .lbl { font-size: 18px; }
@@ -358,10 +375,10 @@
   </section>
 
   <section class="page host-only" id="p-give">
-    <p class="hint">음료가 나오면 <b>[부르기]</b>를 눌러 크게 보여 주고, 건넨 잔은 눌러서 체크하세요.</p>
     <div id="giveHead"></div>
-    <button class="big-btn ghost" id="shareSheet" style="margin:0 0 12px">🖼️ 주문서 이미지로 공유 (카톡)</button>
     <div id="giveList"></div>
+    <div id="giveDone"></div>
+    <button class="big-btn ghost" id="shareSheet" style="font-size:16px;padding:14px;margin-top:16px">🖼️ 주문서 이미지로 공유 (카톡)</button>
   </section>
 
   <!-- ===== 참여자 화면 (링크로 들어온 사람) ===== -->
@@ -916,7 +933,15 @@
     }).join('');
   }
 
-  let shareMore = false;   // 단톡방 링크 [⋯] 펼침
+  let shareMore = false, doneOpen = false;
+  function setBadge(page, txt, ok) {
+    const b = document.querySelector(`nav button[data-p="${page}"]`);
+    if (!b) return;
+    let s = b.querySelector('.badge');
+    if (!txt) { if (s) s.remove(); return; }
+    if (!s) { s = document.createElement('span'); s.className = 'badge'; b.appendChild(s); }
+    s.textContent = txt; s.classList.toggle('ok', !!ok);
+  }   // 단톡방 링크 [⋯] 펼침
   function render() {
     if (GUEST) $('title').textContent = '☕ ' + (S.title || '단체 주문');
     else $('title').innerHTML = `<button class="title-btn" id="titleBtn" aria-label="모임 이름 고치기"><span class="tt">☕ ${S.title ? esc(S.title) : '<span class="ph">모임 이름 적기</span>'}</span><span class="pen">✏️</span></button>`;
@@ -965,20 +990,33 @@
       : `<div class="empty">아직 모은 음료가 없어요.<button class="big-btn" data-go="collect" style="max-width:280px;margin:18px auto 0">✋ ① 모으기로 가기</button></div>`;
     $('orderBar').style.display = gs.length ? '' : 'none';
 
-    const total = S.orders.length, got = S.orders.filter((o) => o.got).length;
-    $('giveHead').innerHTML = total
-      ? `<div style="font-weight:800;font-size:19px">${total}잔 중 <span style="color:var(--ok)">${got}잔</span> 전달 완료</div>
-         <div class="progress"><i style="width:${(got / total) * 100}%"></i></div>`
+    // ③ 나눠주기: 남은 음료를 위에, 다 드린 음료는 아래에 접어 두기
+    const total = S.orders.length, got = S.orders.filter((o) => o.got).length, left = total - got;
+    $('giveHead').innerHTML = !total ? ''
+      : left
+        ? `<div class="card give-sum"><div class="give-left">남은 음료 <b>${left}잔</b></div><small>${total}잔 중 ${got}잔 전달</small>
+             <div class="progress"><i style="width:${(got / total) * 100}%"></i></div>
+             <p class="hint">나오면 <b>📣 부르기</b> · 건넨 잔은 이름 누르기</p></div>`
+        : `<div class="card give-sum all"><div class="give-left">🎉 모두 전달했어요!</div><small>${total}잔 모두 전달</small>
+             <div class="progress"><i style="width:100%"></i></div>
+             <button class="big-btn" id="giveNew">🔄 새 주문 시작</button></div>`;
+    const cupsHtml = (g) => g.items.map((o, i) => `<button class="cup ${o.got ? 'got' : ''}" data-got="${o.id}">${o.name ? esc(o.name) : `${i + 1}번째 잔`}${o.note ? `<span class="note">${esc(o.note)}</span>` : ''}</button>`).join('');
+    const label = (g) => `${tagHtml(g.temp)}${esc(menuById(g.menuId).name)}${optTag(g.opt)}`;
+    const pending = gs.filter((g) => g.items.some((o) => !o.got)), doneGs = gs.filter((g) => g.items.every((o) => o.got));
+    $('giveList').innerHTML = !gs.length
+      ? `<div class="empty">아직 나눠 줄 음료가 없어요.<button class="big-btn" data-go="collect" style="max-width:280px;margin:18px auto 0">✋ ① 모으기로 가기</button></div>`
+      : pending.map((g) => {
+          const n = g.items.filter((o) => !o.got).length;
+          return `<div class="group"><h3><span>${label(g)} ${n}잔${n < g.items.length ? ` <small class="of">/ ${g.items.length}</small>` : ''}</span><button class="call" data-call="${g.key}">📣 부르기</button></h3><div class="cups">${cupsHtml(g)}</div></div>`;
+        }).join('');
+    $('giveDone').innerHTML = doneGs.length
+      ? `<details class="fold done-fold" id="doneFold"${doneOpen ? ' open' : ''}><summary>✔ 다 드린 음료 · ${doneGs.reduce((a, g) => a + g.items.length, 0)}잔<small>잘못 체크했으면 펼쳐서 다시 누르세요</small></summary>
+           ${doneGs.map((g) => `<div class="group done"><h3><span>${label(g)} ${g.items.length}잔</span></h3><div class="cups">${cupsHtml(g)}</div></div>`).join('')}</details>`
       : '';
     $('shareSheet').style.display = gs.length ? '' : 'none';
-    $('giveList').innerHTML = gs.length
-      ? gs.map((g) => {
-          const done = g.items.every((o) => o.got);
-          const cups = g.items.map((o, i) => `<button class="cup ${o.got ? 'got' : ''}" data-got="${o.id}">${o.name ? esc(o.name) : `${i + 1}번째 잔`}${o.note ? `<span class="note">${esc(o.note)}</span>` : ''}</button>`).join('');
-          return `<div class="group ${done ? 'done' : ''}"><h3><span>${tagHtml(g.temp)}${esc(menuById(g.menuId).name)}${optTag(g.opt)} ${g.items.length}잔</span>
-            ${done ? '<span style="color:var(--ok);font-size:15px">✔ 완료</span>' : `<button class="call" data-call="${g.key}">📣 부르기</button>`}</h3><div class="cups">${cups}</div></div>`;
-        }).join('')
-      : `<div class="empty">주문한 음료가 없어요.</div>`;
+    // 탭 배지: ② 모은 잔 수, ③ 남은 잔 수 (다 주면 ✔)
+    setBadge('order', total ? String(total) : '');
+    setBadge('give', !total ? '' : left ? String(left) : '✔', !left);
 
     if ($('qtyModal').classList.contains('on')) renderQty();
     $('menuEdit').innerHTML = S.menu.map((m, i) => `<div class="menu-row"><span>${esc(m.name)} <small style="color:var(--sub);font-weight:400">${{ both: '아이스/따뜻', ice: '아이스', hot: '따뜻', none: '' }[m.t]}</small>${m.opts && m.opts.length ? `<small style="display:block;color:var(--sub);font-weight:400">맛: ${esc(m.opts.join(', '))}</small>` : ''}</span>
@@ -992,13 +1030,15 @@
     const mine = S.orders.filter((o) => myIds().includes(o.id));
     $('guestGrid').innerHTML = gridHtml(false);
     $('guestHint').innerHTML = mine.length
-      ? '한 잔 더 필요하거나 다른 분 것을 대신 주문하려면 아래에서 또 누르세요.'
+      ? '<b>➕ 한 잔 더</b> · 다른 분 것도 대신 주문'
       : '마실 음료를 <b>한 번 누르고</b>, 이름만 적으면 끝이에요.';
+    $('guestHint').classList.toggle('more-h', !!mine.length);
+    const allGot = mine.length && mine.every((o) => o.got);
     $('guestMine').innerHTML = mine.length
-      ? `<div class="done-box"><div class="big">✅</div><h2>주문이 들어갔어요!</h2><p class="hint">음료가 나오면 이름을 불러 드릴게요.</p></div>
+      ? `<div class="card done-card"><div class="done-box"><div class="big">${allGot ? '🎉' : '✅'}</div><h2>${allGot ? '음료를 받았어요!' : '주문이 들어갔어요!'}</h2><p class="hint">${allGot ? '맛있게 드세요.' : '음료가 나오면 이름을 불러 드릴게요.'}</p></div>
          <div class="list mine">${mine.map((o) => `<div class="row"><div class="lbl">${tagHtml(o.temp)}${esc(menuById(o.menuId).name)}${optTag(o.opt)}
             <small>${esc(o.name || '')}${o.note ? ' · ' + esc(o.note) : ''}</small></div>
-            ${o.got ? '<span class="got-badge">받음 ✔</span>' : `<button data-cancel="${o.id}">취소</button>`}</div>`).join('')}</div>`
+            ${o.got ? '<span class="got-badge">받음 ✔</span>' : `<button data-cancel="${o.id}">취소</button>`}</div>`).join('')}</div></div>`
       : '';
   }
   function setErr(msg) { if (GUEST) $('guestErr').innerHTML = msg ? `<div class="err">${esc(msg)}</div>` : ''; }
@@ -2150,10 +2190,10 @@
       case 'setClose': case 'setX': closeSettings(); break;
       case 'openMenuEdit': openMenuEdit(); break;
       case 'menuX': case 'menuDone': $('menuModal').classList.remove('on'); break;
-      case 'newOrder':
+      case 'newOrder': case 'giveNew':
         if (!S.orders.length || confirm('지금까지 모은 주문을 모두 지울까요?')) {
           if (isShared()) api('DELETE', '').catch(() => {});
-          S.orders = []; S.room = ''; stopListen(); saveLocal(); render(); $('setModal').classList.remove('on');
+          S.orders = []; S.room = ''; doneOpen = false; stopListen(); saveLocal(); render(); $('setModal').classList.remove('on');
           document.querySelector('nav button[data-p="collect"]').click();
         }
         break;
@@ -2220,6 +2260,7 @@
   $('titleEditInput').addEventListener('blur', () => setTimeout(() => closeTitle(true), 150));
   $('nameInput').addEventListener('input', () => { $('nameInput').style.borderColor = ''; });
   $('newMenu').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addMenu').click(); });
+  document.addEventListener('toggle', (e) => { if (e.target.id === 'doneFold') doneOpen = e.target.open; }, true);
   document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target !== m) return; if (m.id === 'setModal') return closeSettings(); m.classList.remove('on'); }));
 
   // ---------- 시작 ----------
