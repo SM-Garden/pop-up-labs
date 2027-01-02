@@ -4,7 +4,7 @@
     ".write": false,
     "rooms": {
       "$room": {
-        ".read": "$room.matches(/^[a-z2-9]{10}$/)",
+        ".read": "$room.matches(/^[a-z2-9]{10}$/) && (!data.child('createdAt').exists() || data.child('createdAt').val() > now - 604800000)",
         ".write": "$room.matches(/^[a-z2-9]{10}$/)",
         ".validate": "newData.hasChildren(['createdAt'])",
         "title": {
@@ -73,6 +73,14 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "ages": {
+      ".read": "query.orderByValue == true && query.endAt != null && query.endAt <= now - 604800000 && query.limitToFirst != null && query.limitToFirst <= 50",
+      ".indexOn": ".value",
+      "$room": {
+        ".write": "$room.matches(/^[a-z2-9]{10}$/)",
+        ".validate": "newData.isNumber()"
       }
     },
     "stats": {

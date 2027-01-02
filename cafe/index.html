@@ -245,7 +245,8 @@
   .show .qr { display: flex; justify-content: center; margin-top: 4vh; }
   .show .qr svg { width: min(78vw, 60vh); height: auto; }
   .show .foot { display: flex; gap: 10px; }
-  .show .foot button { flex: 1; padding: 18px; border-radius: 14px; font-size: 20px; font-weight: 800; background: #222; color: #fff; }
+  .show .foot button { flex: 1.6; padding: 18px 10px; border-radius: 14px; font-size: 20px; font-weight: 800; background: #222; color: #fff; white-space: nowrap; }
+  .show .foot button.alt, .show .foot button:only-child { flex: 1; }
   .show .foot button.alt { background: #eee; color: #000; }
 
   .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: none; align-items: flex-end; justify-content: center; }
@@ -274,6 +275,8 @@
   .set-row span:first-child { flex: 1; }
   .set-row small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); }
   .set-row .chev { color: var(--sub); font-size: 24px; line-height: 1; }
+  .set-link { display: block; margin: 12px 2px 0; color: var(--sub); font-size: 15px; font-weight: 700; text-decoration: none; }
+  .copy a { color: inherit; }
   .help-two .big-btn { margin-top: 0; padding: 14px 6px; font-size: 17px; white-space: nowrap; }
   .fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; background: var(--card); }
   .fold > summary { list-style: none; cursor: pointer; padding: 16px 0; font-size: 17px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
@@ -388,7 +391,7 @@
     <div id="guestMine"></div>
     <p class="hint" id="guestHint">마실 음료를 <b>한 번 누르고</b>, 이름만 적으면 끝이에요.</p>
     <div class="grid" id="guestGrid"></div>
-    <p class="copy">© 2026 Hanbat.Timothy. All rights reserved.</p>
+    <p class="copy">© 2026 Hanbat.Timothy. All rights reserved. · <a href="privacy.html">개인정보처리방침</a></p>
   </section>
 </main>
 
@@ -454,6 +457,8 @@
       <button class="big-btn ghost" id="fbSend" style="margin-top:8px">보내기</button>
       <p class="hint" style="margin-top:6px">적은 내용은 앱을 만든 사람에게 메일로 전달돼요.</p>
     </details>
+
+    <a class="set-link" href="privacy.html">🔒 개인정보처리방침</a>
 
     <details class="fold" id="advBox">
       <summary>⚙️ 고급 설정<small>AI 키, 단톡방 서버 주소, 사용 통계</small></summary>
@@ -655,6 +660,11 @@
   let es = null, refetchT = null, lastSync = 0;
   function applyRoom(data) {
     if (data === null && GUEST) { setErr('주문이 마감되었거나 링크가 잘못되었어요. 총무님께 새 링크를 받아 주세요.'); return; }
+    if (data === null && S.room) {
+      S.room = ''; shareMore = false; stopListen(); saveLocal(); render();
+      toast('링크 주문이 끝났어요 (마감했거나 7일이 지났어요). 받은 주문은 그대로 있어요');
+      return;
+    }
     data = data || {};
     if (data.menu) S.menu = toArr(data.menu);
     if (GUEST && data.title) S.title = data.title;
@@ -667,7 +677,9 @@
   }
   async function refetch() {
     try { applyRoom(await api('GET')); }
-    catch (e) { if (GUEST) setErr('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.'); else toast('서버에 연결하지 못했어요'); }
+    catch (e) {
+      if (e.status === 401 || e.status === 403) return applyRoom(null);   // 7일 지난 방은 규칙이 읽기를 막아요
+      if (GUEST) setErr('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.'); else toast('서버에 연결하지 못했어요'); }
   }
   function listen() {
     if (es) { es.close(); es = null; }
@@ -734,7 +746,10 @@
     try {
       const orders = {};
       old.forEach((o) => { const { id, ...rest } = o; orders['a' + rid(8)] = rest; });
-      await api('PUT', '', { title: S.title || '', menu: S.menu, orders, createdAt: Date.now() });
+      const at = Date.now();
+      await api('PUT', '', { title: S.title || '', menu: S.menu, orders, createdAt: at });
+      // 만든 시각을 따로 적어 두면, 7일이 지났을 때 총무 앱들이 찾아서 지워요
+      fetch(`${dbBase(S.db)}/ages/${S.room}.json`, { method: 'PUT', body: String(at) }).catch(() => {});
       saveLocal(); listen(); render();
       stat('rooms');
       share();
@@ -742,6 +757,31 @@
       S.room = ''; saveLocal(); render();
       alert(serverErrorText(e));
     }
+  }
+  // 서버에서 방과 그 방의 만든 시각 기록을 지워요
+  function dropRoom(room) {
+    if (!room || !S.db) return;
+    const base = dbBase(S.db);
+    fetch(`${base}/rooms/${room}.json`, { method: 'DELETE' }).catch(() => {});
+    fetch(`${base}/ages/${room}.json`, { method: 'DELETE' }).catch(() => {});
+  }
+  // 만든 지 7일이 지난 방(누구의 방이든)을 하루에 한 번 찾아서 지워요.
+  // 보안 규칙이 7일 지난 방의 목록만 보여 주고, 그런 방은 읽지도 못하게 막아요.
+  async function cleanOldRooms() {
+    if (GUEST || !S.db) return;
+    const k = 'groupCafeOrder.clean';
+    if (load(k, '') === today()) return;
+    store(k, today());
+    try {
+      const cut = Date.now() - 7 * 864e5 - 10 * 60e3;   // 폰 시계가 조금 빨라도 규칙에 걸리지 않게 10분 여유
+      const res = await fetch(`${dbBase(S.db)}/ages.json?orderBy=%22%24value%22&endAt=${cut}.0&limitToFirst=20`);
+      if (!res.ok) return;
+      const old = (await res.json()) || {};
+      for (const id of Object.keys(old)) {
+        await fetch(`${dbBase(S.db)}/rooms/${id}.json`, { method: 'DELETE' }).catch(() => {});
+        await fetch(`${dbBase(S.db)}/ages/${id}.json`, { method: 'DELETE' }).catch(() => {});
+      }
+    } catch (e) {}
   }
   // 서버 연결 실패 원인을 쉬운 말로 알려 줘요
   function serverErrorText(e) {
@@ -1364,7 +1404,7 @@
   function titleReset(clear) {
     $('titleResetModal').classList.remove('on');
     if (clear) {
-      if (isShared()) api('DELETE', '').catch(() => {});   // 서버에서 지난 방 지우기 (보냈던 링크는 더 열리지 않음)
+      if (isShared()) dropRoom(S.room);   // 서버에서 지난 방 지우기 (보냈던 링크는 더 열리지 않음)
       S.orders = []; S.room = ''; stopListen();
       const nav = document.querySelector('nav button[data-p="collect"]'); if (nav) nav.click();
     }
@@ -2177,7 +2217,7 @@
       case 'shareMore': shareMore = !shareMore; render(); break;
       case 'stopRoom':
         if (confirm('링크 주문을 마감할까요?\n지금까지 들어온 주문은 그대로 남아요.')) {
-          api('DELETE', '').catch(() => {});   // 서버에서 방 지우기 (링크가 더는 열리지 않음)
+          dropRoom(S.room);   // 서버에서 방 지우기 (링크가 더는 열리지 않음)
           S.room = ''; shareMore = false; stopListen(); saveLocal(); render();
         }
         break;
@@ -2193,7 +2233,7 @@
       case 'menuX': case 'menuDone': $('menuModal').classList.remove('on'); break;
       case 'newOrder': case 'giveNew':
         if (!S.orders.length || confirm('지금까지 모은 주문을 모두 지울까요?')) {
-          if (isShared()) api('DELETE', '').catch(() => {});
+          if (isShared()) dropRoom(S.room);
           S.orders = []; S.room = ''; doneOpen = false; stopListen(); saveLocal(); render(); $('setModal').classList.remove('on');
           document.querySelector('nav button[data-p="collect"]').click();
         }
@@ -2285,7 +2325,7 @@
   // ② 주문하기 아래 버튼 줄이 탭 바 바로 위에 붙도록 탭 바 높이를 재어 둬요
   const navH = () => { const n = document.querySelector('nav'); if (n && n.offsetHeight) document.documentElement.style.setProperty('--nav-h', n.offsetHeight + 'px'); };
   navH(); window.addEventListener('resize', navH);
-  if (GUEST) statOnce('guestOpens', params.get('r')); else statOnce('hostDevices');
+  if (GUEST) statOnce('guestOpens', params.get('r')); else { statOnce('hostDevices'); cleanOldRooms(); }
   resumeAiPaste();
   if (!params.has('i')) setTimeout(maybeShowNews, 600);   // 설치하러 넘어온 때는 설치 안내가 먼저
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeAiPaste(); });
