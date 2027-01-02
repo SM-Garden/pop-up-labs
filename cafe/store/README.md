@@ -19,9 +19,11 @@
 
 개인정보처리방침에 "7일이 지나면 자동으로 지워져요"라고 적었으니, 이 규칙을 먼저 게시해야 그 말이 맞게 됩니다.
 
-1. <https://console.firebase.google.com> → 프로젝트 → **Realtime Database → 규칙** 탭
-2. 내용을 모두 지우고 `cafe/database.rules.json`의 내용을 붙여넣은 다음 **게시**
-3. **데이터** 탭에서 `rooms`를 한 번 지워 주세요. 규칙을 바꾸기 전에 만든 방은 만든 시각 기록(`ages`)이 없어서 자동으로 지워지지 않아요. (지금 주문을 받는 중인 모임이 없을 때 하세요.)
+1. [Firebase 콘솔 → Realtime Database → 규칙](https://console.firebase.google.com/project/cafe-order-c8098/database/cafe-order-c8098-default-rtdb/rules) 탭을 열어요.
+   (안 열리면 <https://console.firebase.google.com> 에서 프로젝트를 고르고 **Realtime Database → 규칙**)
+2. 내용을 모두 지우고 [`cafe/database.rules.json`](../database.rules.json)의 내용을 붙여넣은 다음 **게시**
+   ([원본 텍스트](https://raw.githubusercontent.com/SM-Garden/pop-up-labs/main/cafe/database.rules.json)를 열어 전체 선택해 복사하면 편해요.)
+3. [**데이터** 탭](https://console.firebase.google.com/project/cafe-order-c8098/database/cafe-order-c8098-default-rtdb/data)에서 `rooms`를 한 번 지워 주세요. 규칙을 바꾸기 전에 만든 방은 만든 시각 기록(`ages`)이 없어서 자동으로 지워지지 않아요. (지금 주문을 받는 중인 모임이 없을 때 하세요.)
 
 규칙을 바꾸기 전에도 앱은 그대로 동작합니다. 바꾸고 나면 총무 앱이 하루 한 번 7일 지난 방을 찾아 지웁니다.
 
@@ -29,11 +31,11 @@
 
 ## 1. 개발자 계정 만들기
 
-- <https://play.google.com/console> 에서 **개인** 계정으로 가입, 등록비 **25달러(1회)**
+- [Play Console 가입](https://play.google.com/console/signup)에서 **개인** 계정으로 가입, 등록비 **25달러(1회)** ([가입 안내](https://support.google.com/googleplay/android-developer/answer/6112435))
 - 신분증 확인과 휴대전화 인증이 있어요. 며칠 걸릴 수 있어요.
 - **개발자 이메일**은 스토어에 공개돼요. 이 앱용으로 만든 Gmail을 쓰면 좋아요. 개인정보처리방침의 문의처가 "스토어의 개발자 이메일"이라 여기로 연락이 와요.
 
-> 2023년 11월 13일 이후에 만든 **개인** 계정은 정식 출시 전에 **테스터 12명이 14일 연속** 비공개 테스트에 참여해야 해요(5번). 테스터를 미리 모아 두세요.
+> 2023년 11월 13일 이후에 만든 **개인** 계정은 정식 출시 전에 **테스터 12명이 14일 연속** 비공개 테스트에 참여해야 해요(5번, [Google 도움말](https://support.google.com/googleplay/android-developer/answer/14151465)). 테스터를 미리 모아 두세요.
 
 ## 2. 안드로이드 앱 파일 만들기 (PWABuilder)
 
@@ -54,11 +56,12 @@
 앱이 이 사이트의 주인이라는 것을 확인하는 파일이에요. 없으면 앱 위쪽에 브라우저 주소창이 보여요.
 이 파일은 도메인 맨 위(`https://sm-garden.github.io/.well-known/assetlinks.json`)에 있어야 해서, 지금 저장소(pop-up-labs)가 아닌 **새 저장소**가 필요해요.
 
-1. GitHub에서 `SM-Garden/SM-Garden.github.io` 라는 이름으로 **공개** 저장소를 만들어요.
+1. [GitHub 새 저장소 만들기](https://github.com/new)에서 소유자를 **SM-Garden**으로 고르고, `SM-Garden.github.io` 라는 이름의 **Public** 저장소를 만들어요.
 2. 그 안에 `.well-known/assetlinks.json` 과 빈 파일 `.nojekyll` 을 넣어요.
 3. `assetlinks.json` 에는 지문(SHA-256)이 **두 개** 들어가야 해요.
    - PWABuilder가 준 파일에 있는 **업로드 키** 지문
    - Play Console → 앱 → **테스트 및 출시 → 설정 → 앱 무결성 → 앱 서명**에 있는 **앱 서명 키** 지문 (처음 .aab를 올린 뒤에 보여요)
+   - 어느 지문을 왜 쓰는지: [Google의 PWA를 Play에 올리기 안내](https://developers.google.com/codelabs/pwa-in-play), [Chrome의 TWA 안내](https://developer.chrome.com/docs/android/trusted-web-activity/android-for-web-devs)
 
 ```json
 [{
@@ -151,8 +154,8 @@
 
 ## 5. 비공개 테스트 (테스터 12명, 14일)
 
-1. **테스트 및 출시 → 테스트 → 비공개 테스트** → 트랙 만들기 → `app-release-bundle.aab` 업로드 → 출시 노트 작성 → 검토 요청
-2. **테스터:** 이메일 목록(Gmail 주소 12개 이상) 또는 Google 그룹을 추가
+1. **테스트 및 출시 → 테스트 → 비공개 테스트** ([만드는 법](https://support.google.com/googleplay/android-developer/answer/9845334)) → 트랙 만들기 → `app-release-bundle.aab` 업로드 → 출시 노트 작성 → 검토 요청
+2. **테스터:** 이메일 목록(Gmail 주소 12개 이상) 또는 [Google 그룹](https://groups.google.com)을 추가. 그룹으로 묶어 두면 사람이 바뀌어도 Play Console을 고칠 필요가 없어요.
 3. 테스터에게 **테스트 참여 링크**를 보내요. 각자 링크에서 "테스터 되기"를 누르고 Play 스토어에서 설치하면 돼요.
 4. **14일 동안 계속** 참여 상태를 유지해야 해요. 중간에 그만두면 그 사람은 다시 세어요. 가끔 실제로 써 보고 의견을 주면 심사에 도움이 돼요.
 5. 테스트 중에 의견을 반영해 사이트를 고치면 앱에도 바로 반영돼요(앱을 다시 올릴 필요 없음).
@@ -161,7 +164,7 @@
 
 ## 6. 프로덕션(정식 출시) 신청
 
-14일이 지나면 대시보드에 **프로덕션 액세스 신청**이 열려요. 테스트가 어땠는지 묻는 질문에 답하고 신청하면, 검토(보통 7일 이내) 후 정식 출시 트랙을 쓸 수 있어요. 그다음 프로덕션 트랙에 같은 .aab를 올리고 검토를 요청하면 됩니다.
+14일이 지나면 대시보드에 **프로덕션 액세스 신청**이 열려요([조건과 신청 방법](https://support.google.com/googleplay/android-developer/answer/14151465)). 테스트가 어땠는지 묻는 질문에 답하고 신청하면, 검토(보통 7일 이내) 후 정식 출시 트랙을 쓸 수 있어요. 그다음 프로덕션 트랙에 같은 .aab를 올리고 검토를 요청하면 됩니다.
 
 ## 나중에 바꿀 때
 
