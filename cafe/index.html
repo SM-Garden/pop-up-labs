@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#6b3e26">
-<title>단체 커피 주문</title>
-<meta name="description" content="단톡방 링크를 열고 마실 음료를 한 번 누르면 끝. 로그인 없이 바로 주문돼요.">
+<title>단체 커피 주문 - 음료 취합 한 번에</title>
+<meta name="description" content="단톡방 링크 하나로 단체 음료 취합. 각자 마실 음료를 누르면 총무가 한 번에 주문하고 나눠 줘요. 로그인 없이 바로 쓰는 커피 주문 앱.">
 <meta name="author" content="Hanbat.Timothy">
 <meta name="copyright" content="© 2026 Hanbat.Timothy. All rights reserved.">
 <!-- 홈 화면에 추가했을 때 앱처럼 보이게 -->
@@ -986,7 +986,7 @@
   function render() {
     if (GUEST) $('title').textContent = '☕ ' + (S.title || '단체 주문');
     else $('title').innerHTML = `<button class="title-btn" id="titleBtn" aria-label="모임 이름 고치기"><span class="tt">☕ ${S.title ? esc(S.title) : '<span class="ph">모임 이름 적기</span>'}</span><span class="pen">✏️</span></button>`;
-    document.title = S.title ? S.title + ' 음료 주문' : '단체 커피 주문';
+    document.title = S.title ? S.title + ' 음료 주문' : '단체 커피 주문 - 음료 취합 한 번에';
     if (GUEST) return renderGuest();
     $('total').textContent = S.orders.length;
 
