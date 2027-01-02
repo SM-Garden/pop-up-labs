@@ -18,7 +18,7 @@
     ".write": false,
     "rooms": {
       "$room": {
-        ".read": "$room.matches(/^[a-z2-9]{10}$/)",
+        ".read": "$room.matches(/^[a-z2-9]{10}$/) && (!data.child('createdAt').exists() || data.child('createdAt').val() > now - 604800000)",
         ".write": "$room.matches(/^[a-z2-9]{10}$/)",
         ".validate": "newData.hasChildren(['createdAt'])",
         "title": {
@@ -89,6 +89,14 @@
         }
       }
     },
+    "ages": {
+      ".read": "query.orderByValue == true && query.endAt != null && query.endAt <= now - 604800000 && query.limitToFirst != null && query.limitToFirst <= 50",
+      ".indexOn": ".value",
+      "$room": {
+        ".write": "$room.matches(/^[a-z2-9]{10}$/)",
+        ".validate": "newData.isNumber()"
+      }
+    },
     "stats": {
       ".read": true,
       "$day": {
@@ -113,6 +121,8 @@
 > 주문 방마다 추측하기 어려운 10자리 코드를 쓰고, 방 목록은 아무도 볼 수 없습니다.
 > 규칙이 저장할 수 있는 항목과 글자 수(이름 20자, 요청사항 100자, 메뉴 이름 40자, 메뉴 200개)를 정해 두어 엉뚱한 데이터가 쌓이지 않습니다.
 > 이름과 요청사항 외에 개인정보는 저장하지 않습니다. 사용 통계(`stats`)는 날짜별 숫자만 모으고, 앱 ⚙︎ 설정 → ⚙️ 고급 설정 → **📊 사용 통계 보기**에서 볼 수 있습니다. **링크 주문 마감하기**를 누르면 서버에서 방이 지워집니다.
+> 마감하지 않은 방도 만든 지 **7일이 지나면** 규칙이 읽기를 막고, 총무 앱이 하루 한 번 찾아서 지웁니다(`ages`에 방을 만든 시각만 적어 두고, 규칙이 7일 지난 방의 목록만 보여 줍니다).
+> 이미 예전 규칙으로 쓰고 있었다면 위 규칙으로 바꿔 **게시**해 주세요. 예전 규칙에서 만든 방은 `ages` 기록이 없어 자동으로 지워지지 않으니, **데이터** 탭에서 `rooms`를 한 번 지워 주면 됩니다.
 
 ## 1-2. (선택) 메뉴판 사진을 AI로 정확하게 읽기 — 약 2분
 

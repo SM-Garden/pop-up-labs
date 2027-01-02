@@ -1,8 +1,10 @@
 {
+  "id": "./",
   "name": "단체 커피 주문",
   "short_name": "커피 주문",
   "description": "단톡방 링크 하나로 각자 음료를 고르고, 총무가 모아서 주문하고 나눠 주는 앱",
   "lang": "ko",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -14,5 +16,15 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "categories": [
+    "food",
+    "productivity",
+    "utilities"
+  ],
+  "screenshots": [
+    { "src": "store/screenshots/01.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "링크 하나로 각자 골라요" },
+    { "src": "store/screenshots/03.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "주문할 건 한눈에" },
+    { "src": "store/screenshots/05.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "이름 불러 나눠 주기" }
   ]
 }
